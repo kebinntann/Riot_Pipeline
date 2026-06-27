@@ -1,0 +1,9 @@
+.venv
+
+.env
+
+requirements.txt
+
+logs
+
+__pycache__
