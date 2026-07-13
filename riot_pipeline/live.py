@@ -3,11 +3,14 @@ import time
 import requests
 import pandas as pd
 import snowflake.connector
+import sys
 
 from dotenv import load_dotenv
 from snowflake.connector.pandas_tools import write_pandas
 
 load_dotenv()
+
+start = time.perf_counter()
 
 RIOT_API_KEY = os.getenv("RIOT_API_KEY")
 
@@ -23,8 +26,17 @@ conn = snowflake.connector.connect(
 def ingest(url):
     headers = {"X-Riot-Token": RIOT_API_KEY}
     res = requests.get(url, headers=headers)
+
+    if res.status_code == 401:
+        runtime = time.perf_counter() - start
+        print(f'Runtime: {runtime:.2f}')
+        sys.exit("Unkown apikey")
+
     return res.json()
 
+   
+    print('No live Game')
+    
 def connect(data, name):
     write_pandas(
     conn,
@@ -34,7 +46,7 @@ def connect(data, name):
     )
 
 
-url = "https://sg2.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/6ojHsyttzES3dL3aeVCiUiMShHs-GM94ZhiMilaMUnNl6RUHvj8TJo1rVzqIm8HrRn1c2ulxP7u2Hg"
+url = "https://sg2.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/-qHYoT23qMM5oOfhrv89216ZL44_UTPDkeythoR9dECc3dkMAbIoA9c_tITHcGaLRkBcdA0Z7b9G5g"
 
 data = ingest(url)
 
@@ -42,8 +54,11 @@ print(data)
 
 participants = data['participants']
 
-players = pd.DataFrame(participants)[['puuid']]
+players = pd.DataFrame(participants)[['puuid','championId', 'riotId']]
 print(players)
+connect(players, 'RAW_LIVE')
+
+#-----------------------------------
 
 concat_df = []
 
@@ -65,6 +80,12 @@ for puuid in players["puuid"]:
 
 
 league_df = pd.concat(concat_df, ignore_index=True)
+
 print(league_df)
 
+connect(league_df, 'RAW_LIVE_PLAYERS')
 
+
+
+runtime = time.perf_counter() - start
+print(f'Runtime: {runtime:.2f}')
